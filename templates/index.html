@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emotion Cipher — Futuristic Encoder</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <div class="cyber-grid"></div>
+
+  <div class="container">
+    <header class="header">
+      <h1 class="title">⚡ Emotion Cipher</h1>
+      <p class="subtitle">AI-Powered Emotion-Aware Encryption Console</p>
+    </header>
+
+    <section class="input-section">
+      <label for="message" class="input-label">💬 Enter Your Message</label>
+      <textarea id="message" placeholder="Type your message for encryption..."></textarea>
+
+      <div class="buttons">
+        <button id="btn-encrypt" class="btn primary">🔐 Encrypt & Detect Emotion</button>
+        <button id="btn-decrypt" class="btn secondary">🔓 Decrypt</button>
+      </div>
+    </section>
+
+    <section class="output-grid">
+      <div class="output-box">
+        <h3>🧩 Encrypted Output</h3>
+        <textarea id="encrypted" readonly></textarea>
+      </div>
+
+      <div class="output-box">
+        <h3>🧠 Detected Emotions</h3>
+        <div id="emotion" class="emotion-display">—</div>
+      </div>
+
+      <div class="output-box">
+        <h3>💬 Decrypted Message</h3>
+        <textarea id="decrypted" readonly></textarea>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <small>Emotion Cipher © 2025 | Built with ⚡ A
