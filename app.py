@@ -1,56 +1,79 @@
-from flask import Flask, request, jsonify, render_template
-from utils.crypto import default_cipher
+from flask import Flask, render_template, request, jsonify
+from utils.crypto import encrypt_text, decrypt_text
 from utils.emotion import detect_emotions
-import os
 
 app = Flask(__name__)
 
-# In-memory key store for demo
-KEYS = {'default': default_cipher.key}
+# -------------------------------------------------------------------------
+# ROUTES
+# -------------------------------------------------------------------------
 
-
-@app.route('/')
+@app.route("/")
 def index():
-    """Serve the front-end HTML."""
-    return render_template('index.html')
+    """Render the main web interface."""
+    return render_template("index.html")
 
-
-@app.route('/api/key', methods=['GET'])
-def get_key():
-    """Return the active encryption key (demo only, not secure)."""
-    return jsonify({'key': KEYS['default'].decode('latin1', errors='ignore'),
-                    'note': 'demo-key-latin1'})
-
-
-@app.route('/api/encrypt', methods=['POST'])
+@app.route("/api/encrypt", methods=["POST"])
 def api_encrypt():
-    """Encrypt message and detect its emotion signature."""
-    data = request.get_json(force=True)
-    text = data.get('text', '')
-    if not isinstance(text, str):
-        return jsonify({'error': 'text must be a string'}), 400
-
-    emotions = detect_emotions(text)
-    token = default_cipher.encrypt(text)
-    return jsonify({'encrypted': token, 'emotion': emotions})
-
-
-@app.route('/api/decrypt', methods=['POST'])
-def api_decrypt():
-    """Decrypt message and re-analyze its emotion."""
-    data = request.get_json(force=True)
-    token = data.get('encrypted', '')
-    if not isinstance(token, str) or not token:
-        return jsonify({'error': 'encrypted token required'}), 400
+    """Encrypt text and detect emotions."""
     try:
-        text = default_cipher.decrypt(token)
+        data = request.get_json()
+        text = data.get("text", "")
+        if not text.strip():
+            return jsonify({"error": "No text provided"}), 400
+
+        # Perform encryption
+        encrypted = encrypt_text(text)
+
+        # Perform emotion detection
         emotions = detect_emotions(text)
-        return jsonify({'text': text, 'emotion': emotions})
+
+        # Log for debugging
+        print(f"[ENCRYPT] Text: {text}")
+        print(f"          Encrypted: {encrypted[:60]}...")
+        print(f"          Emotions: {emotions}")
+
+        return jsonify({
+            "encrypted": encrypted,
+            "emotion": emotions
+        })
     except Exception as e:
-        return jsonify({'error': 'decryption failed', 'details': str(e)}), 400
+        print("Error in /api/encrypt:", e)
+        return jsonify({"error": str(e)}), 500
 
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port, debug=True)
- 
+@app.route("/api/decrypt", methods=["POST"])
+def api_decrypt():
+    """Decrypt text and detect emotions."""
+    try:
+        data = request.get_json()
+        encrypted_text = data.get("encrypted", "")
+        if not encrypted_text.strip():
+            return jsonify({"error": "No encrypted text provided"}), 400
+
+        # Perform decryption
+        decrypted = decrypt_text(encrypted_text)
+
+        # Perform emotion detection on decrypted text
+        emotions = detect_emotions(decrypted)
+
+        # Log for debugging
+        print(f"[DECRYPT] Encrypted: {encrypted_text[:60]}...")
+        print(f"          Decrypted: {decrypted}")
+        print(f"          Emotions: {emotions}")
+
+        return jsonify({
+            "text": decrypted,
+            "emotion": emotions
+        })
+    except Exception as e:
+        print("Error in /api/decrypt:", e)
+        return jsonify({"error": str(e)}), 500
+
+
+# -------------------------------------------------------------------------
+# ENTRY POINT
+# -------------------------------------------------------------------------
+if __name__ == "__main__":
+    # Run Flask development server
+    app.run(debug=True, host="127.0.0.1", port=5000)

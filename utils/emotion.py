@@ -1,140 +1,97 @@
-# utils/emotion.py
 """
-Improved lexicon-based emotion detector.
+utils/emotion.py
 
-- Larger lexicon covering many emotion words and variants.
-- Better token normalization (keeps contractions, strips punctuation).
-- Simple suffix handling (ing/ed/s/ly) to increase matches without heavy NLP libs.
-- Returns a list of (emotion, score) tuples (same as before) for compatibility.
+Emotion detection utility for the Emotion Cipher demo.
+Uses a keyword-based lexicon approach to infer emotions from text.
 """
 
 import re
 from collections import Counter
 
-# --------------------------------------------------------------------
-# Expanded lexicon (12 categories)
-# --------------------------------------------------------------------
 LEXICON = {
     "joy": {
-        "happy", "happiness", "joy", "ecstatic", "excited", "pleased", "delighted",
-        "thrilled", "glad", "optimistic", "hopeful", "cheerful", "satisfied",
-        "content", "grateful", "thankful", "relieved", "good", "great", "amazing",
-        "awesome", "wonderful", "celebration", "celebrate", "success", "winning",
-        "winner", "first", "accomplished", "achievement", "proud", "victory", "party",
-        "blessed", "triumph"
+        "happy", "joy", "excited", "pleased", "delighted", "thrilled", "cheerful",
+        "content", "grateful", "thankful", "good", "great", "amazing", "awesome",
+        "wonderful", "celebration", "success", "winning", "first", "accomplished",
+        "achievement", "achieved", "proud", "victory", "party", "blessed"
     },
     "sadness": {
-        "sad", "sadness", "down", "unhappy", "depressed", "mournful", "sorrow",
-        "sorrowful", "blue", "heartbroken", "cry", "crying", "tears", "lonely", "alone",
-        "grief", "miserable", "pain", "regret", "loss", "hopeless", "miss", "hurt",
-        "broken"
+        "sad", "down", "unhappy", "depressed", "blue", "heartbroken", "cry",
+        "lonely", "grief", "miserable", "pain", "regret", "loss", "hopeless", "hurt"
     },
     "anger": {
-        "angry", "anger", "mad", "furious", "irritated", "annoyed", "resentful",
-        "rage", "hate", "disgusted", "outraged", "hostile", "offended", "jealous",
-        "envious", "fuming", "bitter", "vengeful", "frustrated"
+        "angry", "mad", "furious", "irritated", "annoyed", "rage", "hate",
+        "offended", "bitter", "jealous", "resentful", "envious", "fuming"
     },
     "fear": {
-        "afraid", "fear", "scared", "fearful", "terrified", "panic", "worried",
-        "concerned", "frightened", "horrified", "nervous", "alarmed", "uneasy",
-        "shaken", "trembling", "paranoid", "dread"
+        "afraid", "scared", "fearful", "terrified", "worried", "frightened",
+        "nervous", "alarmed", "uneasy", "shaken", "dread"
     },
     "anxiety": {
-        "anxious", "anxiety", "nervous", "uneasy", "tense", "stressed", "stress",
-        "pressure", "insecure", "uncertain", "restless", "apprehensive", "overwhelmed",
-        "worry", "worried"
+        "anxious", "nervous", "tense", "stressed", "insecure", "uncertain",
+        "restless", "apprehensive", "overwhelmed"
     },
     "surprise": {
-        "surprised", "astonished", "amazed", "shocked", "startled", "unexpected",
-        "speechless", "stunned", "wow", "astonish"
+        "surprised", "amazed", "shocked", "startled", "astonished", "unexpected"
     },
     "pride": {
-        "proud", "pride", "accomplished", "successful", "achieved", "confidence",
-        "honor", "glory", "recognition"
+        "proud", "accomplished", "successful", "confidence", "honor", "glory"
     },
     "love": {
-        "love", "loved", "loving", "affection", "affectionate", "fond", "caring",
-        "adore", "adoring", "devoted", "passionate", "romantic", "dear", "beloved"
+        "love", "loved", "affection", "fond", "caring", "adore", "devoted",
+        "passionate", "romantic", "beloved"
     },
     "gratitude": {
-        "grateful", "thankful", "appreciative", "indebted", "blessed", "thanks"
+        "grateful", "thankful", "appreciative", "indebted", "blessed"
     },
     "hope": {
-        "hope", "hopeful", "expect", "expecting", "positive", "optimistic", "faith", "believe"
+        "hope", "hopeful", "positive", "optimistic", "faith", "believe"
     },
     "guilt": {
-        "guilty", "ashamed", "sorry", "regretful", "remorseful", "apologetic", "fault",
-        "blame", "mistake"
+        "guilty", "ashamed", "sorry", "regretful", "apologetic", "fault", "mistake"
     },
     "disgust": {
-        "disgust", "disgusted", "gross", "nauseated", "revolted", "repulsed", "sickened"
-    },
+        "disgusted", "gross", "nauseated", "revolted", "repulsed", "sickened"
+    }
 }
 
-# Build reverse lookup
-WORD_TO_EMOTION = {}
-for emo, words in LEXICON.items():
-    for w in words:
-        WORD_TO_EMOTION[w] = emo
-
-# tokenization: include contractions and words with apostrophes
-WORD_RE = re.compile(r"\b[\w']+\b", flags=re.UNICODE)
-
-
-def normalize_token(tok: str) -> str:
-    """Lowercase and reduce common suffixes to improve matches (lightweight stemming)."""
-    tok = tok.lower().strip(".,!?;:\"()[]{}<>")
-    # simple normalization for common English endings
-    if len(tok) > 4:
-        for suf in ("ing", "ed", "ly", "es", "s"):
-            if tok.endswith(suf) and len(tok) - len(suf) >= 2:
-                return tok[:-len(suf)]
-    return tok
+WORD_RE = re.compile(r"\b[a-zA-Z']+\b")
 
 
 def tokenize(text: str):
-    """Return list of normalized tokens from text."""
-    if not isinstance(text, str):
-        return []
-    raw = WORD_RE.findall(text)
-    return [normalize_token(t) for t in raw if t.strip()]
+    """Tokenize text into lowercase words."""
+    return [t.lower() for t in WORD_RE.findall(text)]
 
 
 def detect_emotions(text: str, top_k: int = 2):
     """
-    Return top_k emotions and their normalized scores as a list of (emotion, score).
-    If no emotion words found, returns [('neutral', 1.0)].
+    Detect dominant emotions from text using a keyword-based lexicon approach.
+
+    Args:
+        text: Input text string.
+        top_k: Number of top emotions to return (default 2).
+
+    Returns:
+        List of (emotion, score) tuples sorted by score descending.
     """
     tokens = tokenize(text)
     counts = Counter()
 
-    for t in tokens:
-        # exact match
-        if t in WORD_TO_EMOTION:
-            counts[WORD_TO_EMOTION[t]] += 1
-        else:
-            # fallback: try original token as-is (for words we didn't normalize)
-            if t in WORD_TO_EMOTION:
-                counts[WORD_TO_EMOTION[t]] += 1
+    for token in tokens:
+        for emotion, words in LEXICON.items():
+            if token in words or token.rstrip('s') in words:
+                counts[emotion] += 1
 
     if not counts:
         return [("neutral", 1.0)]
 
     total = sum(counts.values())
     ranked = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
-    result = [(emo, round(cnt / total, 3)) for emo, cnt in ranked[:top_k]]
+    result = [(emo, round(cnt / total, 2)) for emo, cnt in ranked[:top_k]]
     return result
 
 
-# quick manual test when running this file directly
 if __name__ == "__main__":
-    tests = [
-        "I got good marks in my exams and my family is planning a celebration for getting first.",
-        "I'm proud and grateful for the award.",
-        "I am anxious and nervous about the meeting.",
-        "The smell made me nauseated and disgusted."
-    ]
-    for t in tests:
-        print(t)
-        print("->", detect_emotions(t))
-        print("---")
+    # Quick test
+    sample = "I am so happy and proud of my success!"
+    print(detect_emotions(sample))
